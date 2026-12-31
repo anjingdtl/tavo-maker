@@ -1,0 +1,21 @@
+node_modules/
+dist/
+dist-ui-check/
+out/
+.env
+*.log
+*.exe
+*.dll
+*.pak
+*.bin
+*.dat
+TavoMaker-Release/
+*.lnk
+.installed-version
+.superpowers/
+progress.md
+task_plan.md
+
+# Claude Code / ECC — managed install + personal local settings.
+# Reinstall: node <ECC>/scripts/install-apply.js --config ecc-install.json
+.claude/

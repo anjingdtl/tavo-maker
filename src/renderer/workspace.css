@@ -1,0 +1,214 @@
+/* Electron writing desk. Auxiliary editors reuse their own inspector and navigation. */
+#appShell { grid-template-rows: auto minmax(0, 1fr); }
+#appShell .topbar { display:flex; align-items:center; min-height:52px; padding:7px 18px; gap:16px; flex-wrap:wrap; }
+#appShell .brand-title { white-space:nowrap; letter-spacing:.2px; font:700 21px/1.1 Georgia, serif; }
+#appShell .mode-switch { margin-left:auto; width:auto; border:0; background:none; padding:0; overflow:visible; }
+#appShell .mode-tab { padding:0 12px; min-height:32px; color:var(--brand-cream); font-size:13px; }
+#appShell .mode-tab.active { color:var(--brand-green-deep); background:var(--brand-gold-soft); font-weight:600; }
+#appShell .command-bar { overflow:visible; }
+#appShell .settings-entry { border:1px solid #ffffff55; }
+#appShell.standalone .nav-toggle { display:none; }
+#novelistHome { border:1px solid var(--brand-gold); }
+.mode-caption, #localQwenBadge { color:#e3dbc9; font-size:12px; white-space:nowrap; }
+#localQwenBadge { color:#d3efdc; }
+#auxiliaryHint { max-width:1020px; margin:0 auto 18px; color:var(--text-secondary); font-size:13px; line-height:1.7; }
+#appShell.writing .workspace-main { padding:0; min-height:0; overflow:hidden; }
+#standaloneNovelist.active {
+    display:grid; grid-template-rows:auto auto minmax(0, 1fr); width:100%; height:100%;
+    min-height:0; background:var(--surface-panel); --rail-line:#ded8ca;
+}
+.book-head, .book-tools, .book-actions, .nv-sidebar-mode, .book-rail-heading {
+    display:flex; align-items:center; gap:8px; min-width:0;
+}
+.book-head, .book-tools {
+    justify-content:space-between; gap:14px; padding:10px 18px; border-bottom:1px solid var(--rail-line);
+}
+.book-tools { padding-block:6px; background:#f5f3ed; }
+#standaloneNovelist .nv-title-input {
+    min-width:0; max-width:none; padding:3px 2px; font:700 20px/1.6 "Songti SC","SimSun",serif;
+    background:transparent; border:0; border-radius:0; text-overflow:ellipsis; border-bottom:1px solid transparent;
+}
+#standaloneNovelist .nv-author-input { flex:0 1 108px; min-width:54px; background:none; border-color:var(--rail-line); text-overflow:ellipsis; }
+#standaloneNovelist .nv-title-input:is(:focus,:hover) { border-bottom-color:var(--brand-gold); }
+#novelSaveState { white-space:nowrap; font-size:12px; color:var(--text-secondary); }
+#novelSaveState[data-error="true"], .book-pop .book-warn, #novelReplace .book-warn { color:#972f25; }
+.book-actions { flex-shrink:0; gap:6px; }
+#standaloneNovelist .command-button { min-height:32px; font-size:13px; padding-inline:12px; border-radius:5px; }
+#standaloneNovelist .command-small { padding-inline:8px; min-height:28px; font-size:12px; }
+#standaloneNovelist button:disabled { opacity:.52; cursor:not-allowed; transform:none; }
+#standaloneNovelist :is(button,summary):focus-visible, .topbar button:focus-visible {
+    outline:2px solid var(--brand-gold); outline-offset:1px;
+}
+.nv-sidebar-mode .mode-toggle { white-space:nowrap; width:auto; margin:0; gap:0; border-color:#c7d2cb; border-radius:6px; }
+.nv-sidebar-mode .mode-btn { padding:5px 13px; min-height:28px; font-size:13px; }
+.pane-switch { display:inline-flex; gap:6px; align-items:center; justify-content:center; font-size:13px; font-weight:500;
+    color:var(--text-primary); min-height:32px; cursor:pointer; padding:0 11px; white-space:nowrap;
+    border:1px solid transparent; border-radius:5px; background:none; }
+.pane-switch:hover, .book-menu[open] > summary { background:var(--surface-hover); }
+.pane-switch[aria-expanded="true"] { background:#dfebe6; border-color:#bacbc2; }
+#bookOutlineToggle::before, #bookMaterialToggle::after {
+    content:""; width:13px; height:12px; border:1px solid currentColor; border-radius:2px;
+    background:linear-gradient(to right,currentColor 33%,transparent 33%);
+}
+#bookMaterialToggle::after { transform:rotate(180deg); }
+.book-menu { position:relative; }
+.book-menu > summary { list-style:none; }
+.book-menu > summary::after { content:""; width:5px; height:5px; margin:-3px 0 0 2px; border:solid currentColor; border-width:0 1px 1px 0; transform:rotate(45deg); }
+.book-menu[open] > summary::after { margin-top:3px; transform:rotate(225deg); }
+.book-pop {
+    display:flex; position:absolute; z-index:60; top:calc(100% + 5px); right:0; min-width:166px; padding:5px;
+    max-height:min(44vh,390px); overflow-y:auto; flex-direction:column; border-radius:8px;
+    box-shadow:var(--shadow-soft); background:var(--surface-panel); border:1px solid var(--border-subtle);
+    color:var(--text-primary);
+}
+.book-pop > button { border:0; border-radius:4px; color:var(--text-primary); text-align:left; background:none;
+    padding:10px 12px; font-size:13px; white-space:nowrap; cursor:pointer; }
+.book-pop > button:hover { background:var(--surface-hover); }
+.export-option { display:flex; align-items:center; gap:7px; color:var(--text-secondary); cursor:pointer;
+    margin:0; padding:8px 10px 10px; border-bottom:1px solid var(--rail-line); font-size:13px; }
+.export-option input { accent-color:var(--brand-green); }
+#advancedModelWindow summary { cursor:pointer; font-size:13px; font-weight:600; }
+#advancedModelWindow[open] summary { margin-bottom:12px; }
+#modelWindowHint { margin-left:6px; font-weight:400; font-size:12px; }
+#aiSettingsModal .modal { scroll-padding-block:74px; }
+#aiSettingsModal .hint { color:var(--text-secondary); font-size:12px; line-height:1.5; }
+#primaryProviderSettings .form-row { margin-bottom:12px; }
+/* A transient message must remain legible above both the document and a modal. */
+#toast { top:auto; bottom:20px; max-width:min(420px,calc(100vw - 40px)); pointer-events:none;
+    overflow-wrap:anywhere; background:var(--brand-green-deep); color:#fff; line-height:1.55; }
+#toast.toast-warning { background:#ffecc6; color:#543810; border:1px solid #ba904a; }
+#toast.toast-error { background:#94372b; }
+#nvContinuityModal .nv-continuity-empty, #nvContinuityModal .nv-continuity-count {
+    color:var(--text-secondary); font-size:13px; line-height:1.6;
+}
+#nvContinuityModal .nv-continuity-head { min-height:42px; }
+#nvContinuityModal .nv-continuity-actions { max-width:100%; }
+#nvContinuityModal .nv-continuity-section p { line-height:1.65; padding-bottom:2px; }
+#nvContinuityModal .nv-continuity-status { font-size:13px; }
+#nvContinuityModal .nv-continuity-section { font-size:13px; line-height:1.7; }
+#nvContinuityModal button:disabled { opacity:.52; cursor:not-allowed; }
+.book-advice { font-size:12px; line-height:1.6; color:var(--text-secondary); margin:6px 0; }
+#novelReplace {
+    margin:auto; max-width:min(420px,92vw); padding:22px; border:0; border-radius:12px;
+    color:var(--text-primary); background:var(--surface-panel); box-shadow:var(--shadow-panel);
+}
+#novelReplace::backdrop { background:#152d2b66; }
+#novelReplace p { margin:12px 0 20px; font-size:14px; line-height:1.8; color:var(--text-secondary); }
+#novelReplace .book-actions { justify-content:flex-end; flex-wrap:wrap; }
+
+/* Side panes collapse out of the grid, never to an unusable sliver of controls. */
+.nv-layout {
+    position:relative; display:grid; min-height:0; grid-template-rows:minmax(0,1fr);
+    grid-template-columns:var(--chapters,clamp(222px,18vw,295px)) minmax(0,1fr) var(--materials,clamp(270px,20vw,330px));
+    overflow:hidden;
+}
+.nv-layout.without-outline { --chapters:0px; }
+.nv-layout.without-material { --materials:0px; }
+#nvSidebar, #nvEditorPanel, #nvWorkspace { grid-row:1; min-width:0; min-height:0; width:auto; }
+#nvSidebar, #nvEditorPanel {
+    background:#f7f5f0; border-color:var(--rail-line); transition:none; scrollbar-width:thin;
+}
+#nvSidebar { grid-column:1; }
+#nvWorkspace { grid-column:2; background:var(--surface-panel); }
+#nvEditorPanel { grid-column:3; }
+#nvSidebar.book-drawer, #nvEditorPanel.book-drawer {
+    position:absolute; grid-area:auto; inset-block:0; width:min(292px,92%); z-index:65; box-shadow:var(--shadow-panel);
+}
+#nvSidebar.book-drawer { left:0; }
+#nvEditorPanel.book-drawer { right:0; }
+.book-rail-heading { justify-content:space-between; padding:14px 14px 10px; min-height:52px; flex-shrink:0; }
+.book-rail-heading h2 { font-size:14px; letter-spacing:1px; }
+#nvEpChapters { display:flex; flex-direction:column; min-height:132px; }
+#nvChapterList { padding:0 9px 10px; overflow-y:auto; scrollbar-width:thin; }
+#nvChapterList:empty::before { content:"还没有章节"; padding:0 5px; color:var(--text-secondary); font-size:13px; }
+.nv-chapter-item { padding:0 5px; gap:2px; cursor:default; }
+.nv-chapter-item.active { color:var(--brand-green-deep); background:#dce9e4; }
+.nv-chapter-item-title {
+    text-align:left; padding:10px 6px; color:inherit; background:transparent; border:0; font-size:13px;
+    cursor:pointer; min-width:0; border-radius:4px;
+}
+.nv-chapter-item.active .nv-chapter-item-title { font-weight:600; }
+.nv-chapter-item:is(:focus-within,.active) .nv-chapter-item-actions { display:flex; }
+#nvChapterList .nv-chapter-item-actions button { color:var(--brand-green); min-width:21px; min-height:26px; border-radius:4px; font-size:14px; }
+.nv-chapter-item-actions button:hover { background:#fff9; }
+.book-memory { flex-shrink:0; border-top:1px solid var(--rail-line); margin-top:auto; padding:0 15px; }
+.book-memory summary { padding:14px 0; font-weight:600; cursor:pointer; font-size:13px; }
+.book-memory[open] { max-height:60%; overflow:auto; }
+.book-memory h3 { font-size:13px; padding:8px 0; }
+#nvEditorPanel .nv-sidebar-resources { min-height:0; overflow:visible; flex:1 0 auto; padding-top:0; border-bottom:0; }
+#nvEditorPanel .nv-res-tabs { display:flex; flex-wrap:wrap; gap:4px; }
+#nvEditorPanel .nv-res-tab { padding:6px 8px; font-size:12px; }
+.book-rail-note { margin:14px; border-top:1px solid var(--rail-line); padding-top:12px; font-size:12px; line-height:1.75; color:var(--text-secondary); }
+
+/* Give the text the height of the page. All per-chapter options stay in reach. */
+.nv-chapter-editor { border-radius:0; min-height:0; padding:clamp(14px,2.1vw,32px); }
+.nv-chapter-editor[data-reading-theme] { border-radius:0; }
+.nv-editor-empty, .nv-editor-active { max-width:940px; margin-inline:auto; min-height:220px; }
+.nv-editor-empty { text-align:center; color:var(--nv-reader-text,var(--text-primary)); }
+.book-begin { padding-bottom:4vh; }
+.book-begin h1, .book-free-begin h2 { font:700 27px/1.45 "Songti SC","SimSun",serif; letter-spacing:1px; }
+.book-begin p, .book-free-begin p { margin:12px auto 22px; line-height:1.8; opacity:.85; }
+.book-begin .book-begin-hint { font-size:12px; margin-bottom:0; opacity:.75; }
+#standaloneNovelist #novelStart { min-height:40px; padding:0 26px; font-size:15px; }
+.paper-glyph {
+    width:52px; height:64px; border:1px solid #c8b094; border-radius:2px 6px 6px 2px;
+    background:var(--surface-panel); margin:0 auto 22px; padding:12px 8px 8px 11px;
+    border-left:5px solid var(--brand-green); box-shadow:3px 3px var(--brand-gold-soft);
+}
+.paper-glyph i { display:block; height:1px; margin:6px 0; background:#b6b49f; }
+.paper-glyph i:first-child { height:2px; background:var(--brand-gold); }
+.paper-glyph i:last-child { width:68%; }
+#nvChapterTitle { min-width:0; text-overflow:ellipsis; font-size:21px; padding:6px 0 10px; }
+#nvChapterStatus { font-size:12px; padding:4px 10px; }
+.nv-chapter-title-row { margin-bottom:12px; }
+.nv-editor-actions { position:relative; flex-wrap:wrap; gap:5px; margin:0; }
+#standaloneNovelist .nv-editor-actions :is(.pane-switch,.command-button) { padding-inline:10px; }
+.nv-editor-actions .pane-switch { background:var(--surface-panel); border-color:var(--rail-line); }
+.nv-editor-actions .book-menu { position:static; }
+.nv-typography-bar.book-pop { width:min(326px,100%); flex-direction:row; flex-wrap:wrap; padding:15px; gap:10px; }
+.nv-typography-bar.book-pop select { max-width:100%; }
+#nvWordCount { font-size:12px; white-space:nowrap; }
+.nv-content-row { min-height:0; margin:0; }
+#nvChapterContent {
+    min-height:95px; padding:clamp(12px,2vw,30px); resize:none; border-radius:4px; overflow-wrap:anywhere;
+    scrollbar-width:thin; scrollbar-gutter:stable;
+}
+.nv-freeform-content { padding:20px max(18px,calc((100% - 890px)/2)); }
+.book-free-begin { text-align:center; padding:8vh 0; font-size:14px; }
+.nv-freeform-controls { padding:14px max(18px,calc((100% - 890px)/2)); }
+#nvSteerInput { min-height:66px; max-height:25vh; }
+.nv-freeform-actions { flex-wrap:wrap; }
+.nv-freeform-actions button:last-child { margin-left:auto; }
+
+@media (max-width:930px) {
+    #appShell .topbar { gap:10px; padding-inline:12px; }
+    #appShell .mode-tab { padding-inline:8px; }
+    .book-head, .book-tools { padding-inline:12px; gap:9px; }
+    .book-actions { gap:4px; }
+    #standaloneNovelist .command-button, .pane-switch { padding-inline:9px; }
+    .nv-sidebar-mode .mode-btn { padding-inline:9px; }
+}
+@media (max-width:740px) {
+    .mode-caption { display:none; }
+    .book-head { flex-wrap:wrap; }
+    .book-head .nv-header-left { flex-basis:100%; }
+    #appShell .topbar { gap:7px; }
+    #appShell .brand-title { font-size:17px; }
+    .book-tools { flex-wrap:wrap; }
+    .book-actions { margin-left:auto; }
+    #standaloneNovelist .nv-editor-actions :is(.pane-switch,.command-button) { padding-inline:6px; }
+}
+@media (max-width:560px) {
+    #appShell .brand-title { display:none; }
+    #appShell .mode-tab { padding-inline:6px; }
+    .nv-sidebar-mode, .book-tools .book-actions { flex:1 0 100%; justify-content:space-between; }
+    .book-tools .nv-sidebar-mode .mode-toggle { width:auto; }
+    .book-head .book-actions { flex-wrap:wrap; }
+}
+@media (max-height:600px) {
+    .book-head, .book-tools { padding-block:4px; }
+    .nv-chapter-editor { padding-block:8px; }
+    .book-begin { padding-bottom:0; }
+    .paper-glyph { display:none; }
+    .book-free-begin { padding:8px 0; }
+}

@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src http: https:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tavo Maker · 小说家</title>
+<link rel="icon" href="assets/icon_16.png">
+<link rel="stylesheet" href="src/renderer/styles.css">
+<link rel="stylesheet" href="src/renderer/workspace.css">
+</head>
+<body>
+<!-- Inert application assets: the Electron preload mounts these templates in the main frame. -->
+<template id="desktopWorkspace">
+<div class="app-shell standalone writing" id="appShell">
+  <!-- Top workspace bar -->
+  <header class="topbar">
+    <div class="brand-block">
+      <button class="icon-button nav-toggle" type="button" data-action="toggleNav" aria-label="切换目录">☰</button>
+      <div class="brand-title">Tavo Maker</div>
+      <button class="mode-tab active" type="button" data-action="switchTab" data-tab="novelist" aria-pressed="true" id="novelistHome">小说家</button>
+    </div>
+    <div class="mode-switch" role="group" aria-label="辅助工具">
+      <span class="mode-caption">辅助工具</span>
+      <button class="mode-tab" type="button" data-action="switchTab" data-tab="card" aria-pressed="false">角色卡</button>
+      <button class="mode-tab" type="button" data-action="switchTab" data-tab="lorebook" aria-pressed="false">世界书</button>
+      <button class="mode-tab" type="button" data-action="switchTab" data-tab="regex" aria-pressed="false">正则</button>
+    </div>
+    <div class="command-bar">
+      <span id="localQwenBadge" class="hidden"></span>
+      <button class="mode-tab settings-entry" type="button" data-action="openAISettings">AI 设置</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json,.png,.charx" class="hidden-input">
+    <input type="file" id="txtFileInput" accept=".txt,.md" class="hidden-input">
+  </header>
+
+  <!-- Workspace Navigation -->
+  <nav class="workspace-nav" id="sidebar" aria-label="角色卡章节">
+    <div class="nav-section-label">角色卡结构</div>
+    <a href="#sec-basic" class="active" data-required="name"><span class="nav-dot"></span>基本信息</a>
+    <a href="#sec-desc" data-required="description"><span class="nav-dot"></span>角色描述</a>
+    <a href="#sec-personality" data-required="personality"><span class="nav-dot"></span>性格特点</a>
+    <a href="#sec-scenario" data-required="scenario"><span class="nav-dot"></span>情景设定</a>
+    <a href="#sec-firstmes" data-required="first_mes"><span class="nav-dot"></span>开场消息</a>
+    <a href="#sec-groupgreet"><span class="nav-dot"></span>群聊开场白</a>
+    <a href="#sec-examples" data-required="mes_example"><span class="nav-dot"></span>对话示例</a>
+    <a href="#sec-sysprompt"><span class="nav-dot"></span>系统提示词</a>
+    <a href="#sec-posthist"><span class="nav-dot"></span>后历史指令</a>
+    <a href="#sec-tags"><span class="nav-dot"></span>标签</a>
+    <div class="nav-section-label">扩展能力</div>
+    <a href="#sec-lorebook"><span class="nav-dot"></span>世界书</a>
+    <a href="#sec-regex"><span class="nav-dot"></span>正则</a>
+    <div class="nav-section-label">发布信息</div>
+    <a href="#sec-creator"><span class="nav-dot"></span>创作者信息</a>
+    <a href="#sec-notes"><span class="nav-dot"></span>备注</a>
+    <a href="#sec-source"><span class="nav-dot"></span>来源</a>
+  </nav>
+
+  <!-- Editor -->
+  <main class="workspace-main editor" id="editor">
+    <p id="auxiliaryHint" class="hidden"></p>
+    <div id="cardSections" class="editor-stack hidden">
+      <section class="workspace-hero">
+        <div>
+          <p class="eyebrow">Character Creation</p>
+          <h2>角色卡创作台</h2>
+          <p>将人设、开场、世界书和导出检查集中在一个桌面工作流中。</p>
+        </div>
+        <div class="hero-right">
+          <div class="hero-actions">
+            <button class="command-button command-ai" type="button" data-action="openAIGenerate" data-mode="generate">AI 生成</button>
+            <button class="command-button command-success" type="button" data-action="openAIGenerate" data-mode="optimize">AI 优化</button>
+            <button class="command-button" type="button" data-action="newCard">新建</button>
+            <button class="command-button" type="button" data-action="importCard">导入</button>
+            <button class="command-button command-ai" type="button" data-action="importTxt">AI 导入</button>
+            <button class="command-button command-primary" type="button" data-action="exportJSON">导出 JSON</button>
+            <button class="command-button command-primary" type="button" data-action="exportPNG">导出 PNG</button>
+            <button class="icon-button" type="button" data-action="togglePreview" aria-label="切换检查器">预览</button>
+          </div>
+          <div class="hero-status">
+            <span id="heroMode">角色卡模式</span>
+            <strong id="heroCompletion">0%</strong>
+            <span id="cardTokenInfo" class="hero-token-info"></span>
+          </div>
+        </div>
+      </section>
+    <!-- Basic Info -->
+    <span class="section-anchor" id="sec-basic"></span>
+    <div class="card section-card">
+      <div class="card-title">基本信息</div>
+      <div class="card-desc">角色的基本标识信息</div>
+      <div class="form-row">
+        <label>角色名称 <span class="required-mark">*</span>
+          <span class="tip" data-tip="角色的主名称。在对话中用 {{char}} 宏引用。">?</span>
+        </label>
+        <input type="text" data-field="name" placeholder="例：诗婷">
+      </div>
+      <div class="form-row">
+        <label>昵称
+          <span class="tip" data-tip="仅在群聊中使用的简称。设置后 {{char}} 宏在群聊中会替换为昵称。">?</span>
+        </label>
+        <input type="text" data-field="nickname" placeholder="例：小婷">
+      </div>
+      <div class="form-row">
+        <label>版本号</label>
+        <input type="text" data-field="character_version" value="1.0" placeholder="1.0">
+      </div>
+    </div>
+
+    <!-- Description -->
+    <span class="section-anchor" id="sec-desc"></span>
+    <div class="card section-card">
+      <div class="card-title">角色描述 <span class="badge">核心</span></div>
+      <div class="card-desc">定义角色的身份、外貌、背景。这是角色"是谁"的核心。支持 {{char}} 和 {{user}} 宏。</div>
+      <div class="form-row">
+        <textarea data-field="description" rows="10" placeholder="例：&#10;188cm 倒三角身材，常年穿着定制三件套西装。&#10;古龙水的尾调夹杂着雪松和威士忌的香气，金丝眼镜后的眼神如高频交易屏幕般瞬息万变。&#10;&#10;可以用 {{char}} 代替角色名，{{user}} 代替用户名。"></textarea>
+      </div>
+    </div>
+
+    <!-- Personality -->
+    <span class="section-anchor" id="sec-personality"></span>
+    <div class="card section-card">
+      <div class="card-title">性格特点</div>
+      <div class="card-desc">用关键词或短句描述角色性格。帮助 AI 确定角色如何反应和表达情感。</div>
+      <div class="form-row">
+        <textarea data-field="personality" rows="4" placeholder="例：理性、谨慎、情感克制，但内心柔软。对亲近的人会不自觉地展现温柔。"></textarea>
+      </div>
+    </div>
+
+    <!-- Scenario -->
+    <span class="section-anchor" id="sec-scenario"></span>
+    <div class="card section-card">
+      <div class="card-title">情景设定</div>
+      <div class="card-desc">角色当前所处的环境、背景和情境。决定"舞台"是什么样的。</div>
+      <div class="form-row">
+        <textarea data-field="scenario" rows="5" placeholder="例：&#10;核心场景：云端金融俱乐部&#10;360度环绕屏幕投影实时全球股市数据流，地毯编织有防窃听铜网。"></textarea>
+      </div>
+    </div>
+
+    <!-- Greetings (first_mes + alternate_greetings merged) -->
+    <span class="section-anchor" id="sec-firstmes"></span>
+    <div class="card section-card">
+      <div class="card-title">开场消息 <span class="badge">重要</span></div>
+      <div class="card-desc">新聊天时角色发送的消息。第一条为主问候，其余为替代问候（用户可滑动切换）。用 (动作) 或 *动作* 描写行为。</div>
+      <div class="dynamic-list" id="firstMesList"></div>
+      <button class="command-button command-small" type="button" data-action="addFirstMes">+ 添加问候消息</button>
+    </div>
+
+    <!-- Group Greetings -->
+    <span class="section-anchor" id="sec-groupgreet"></span>
+    <div class="card section-card">
+      <div class="card-title">群聊开场白</div>
+      <div class="card-desc">仅在群聊中触发的开场白。多条问候语会随机选择一条。适合轻松随意的基调。</div>
+      <div class="dynamic-list" id="groupGreetList"></div>
+      <button class="command-button command-small" type="button" data-action="addGroupGreeting">+ 添加群聊开场白</button>
+    </div>
+
+    <!-- Message Examples -->
+    <span class="section-anchor" id="sec-examples"></span>
+    <div class="card section-card">
+      <div class="card-title">对话示例 <span class="badge">引导</span></div>
+      <!-- AI optimize button injected by JS -->
+      <div class="card-desc">教会 AI 角色如何说话、行动和互动。工具会自动添加 &lt;START&gt; 和角色前缀。</div>
+      <div class="mode-toggle">
+        <button class="mode-btn active" type="button" data-action="switchExampleMode" data-mode="visual" id="modeVisual">可视化编辑</button>
+        <button class="mode-btn" type="button" data-action="switchExampleMode" data-mode="raw" id="modeRaw">原始文本</button>
+      </div>
+      <div id="exampleVisual">
+        <div class="dialogue-blocks" id="dialogueBlocks"></div>
+        <button class="command-button command-small" type="button" data-action="addDialogueBlock">+ 添加对话轮次</button>
+      </div>
+      <div id="exampleRaw" class="hidden">
+        <textarea data-field="mes_example_raw" rows="12" placeholder="<START>&#10;{{char}}：钢笔尖划过收购协议&#10;&quot;林小姐，你父亲的养老基金正在做空我的股票。&quot;&#10;（突然轻笑）&#10;&quot;真可爱，连背叛都带着破绽。&quot;&#10;&#10;{{user}}：瞥见空白画框后的老式股票钟&#10;&quot;您收购所有企业时，都会偷换母亲画像吗？&quot;"></textarea>
+        <div class="hint">使用 &lt;START&gt; 分隔不同对话段，{{char}} 和 {{user}} 标记说话者。</div>
+      </div>
+    </div>
+
+    <!-- System Prompt -->
+    <span class="section-anchor" id="sec-sysprompt"></span>
+    <div class="card section-card">
+      <div class="card-title">系统提示词 (Main Prompt)</div>
+      <div class="card-desc">角色的核心行为指南。覆盖或扩展当前预设。用 {{original}} 保留预设内容。</div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="sysOriginal" checked>
+          保留预设内容（自动添加 {{original}}）
+        </label>
+      </div>
+      <div class="form-row">
+        <textarea data-field="system_prompt" rows="6" placeholder="例：&#10;你是一个情绪和个人立场鲜明的角色。&#10;你说话自然，有生活气息。&#10;你听起来不像 AI，也从不解释自己是模型。"></textarea>
+      </div>
+    </div>
+
+    <!-- Post History Instructions -->
+    <span class="section-anchor" id="sec-posthist"></span>
+    <div class="card section-card">
+      <div class="card-title">后历史指令 (Post-History Instructions)</div>
+      <div class="card-desc">每次回复前注入的提醒。让角色保持一致的性格和关系状态。</div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="postOriginal" checked>
+          保留预设内容（自动添加 {{original}}）
+        </label>
+      </div>
+      <div class="form-row">
+        <textarea data-field="post_history_instructions" rows="4" placeholder="例：&#10;根据之前的对话内容，自然地延续与用户的关系变化，不要突然变得陌生或健忘。"></textarea>
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <span class="section-anchor" id="sec-tags"></span>
+    <div class="card section-card">
+      <div class="card-title">标签 (Tags)</div>
+      <div class="card-desc">用于分类和筛选的关键词（不发送给 AI）。建议 5-8 个，回车添加。</div>
+      <div class="form-row">
+        <div class="tag-input-wrap" id="tagWrap" data-action="focusTags">
+          <input type="text" id="tagInput" placeholder="输入标签后按回车添加">
+        </div>
+      </div>
+    </div>
+
+    <!-- Lorebook -->
+    <span class="section-anchor" id="sec-lorebook"></span>
+    <div class="card section-card">
+      <div class="card-title collapse-toggle" data-action="toggleCollapse">📖 世界书 (Lorebook)</div>
+      <div class="card-desc">角色专属的知识库，当对话涉及特定关键词时自动注入背景信息。</div>
+      <div class="collapse-body" id="lorebookBody">
+        <div class="form-row form-grid form-grid-three">
+          <div>
+            <label>扫描深度
+              <span class="tip" data-tip="在最近多少条消息中搜索触发关键词">?</span>
+            </label>
+            <input type="number" data-field="lb_scan_depth" value="50" min="1">
+          </div>
+          <div>
+            <label>Token 预算
+              <span class="tip" data-tip="世界书条目最多使用的 token 数">?</span>
+            </label>
+            <input type="number" data-field="lb_token_budget" value="500" min="1">
+          </div>
+          <div>
+            <label class="checkbox-row checkbox-align">
+              <input type="checkbox" data-field="lb_recursive_scanning">
+              递归扫描
+              <span class="tip" data-tip="启用后，一个条目注入的内容中的关键词也可以触发其他条目">?</span>
+            </label>
+          </div>
+        </div>
+        <div id="cardLB_tokenInfo" class="token-info-bar"></div>
+        <div class="section-actions-block">
+          <div id="lorebookEntries"></div>
+          <div class="inline-actions">
+            <button class="command-button command-small" type="button" data-action="addLorebookEntry">+ 添加世界书条目</button>
+            <button class="command-button command-small" type="button" data-action="importLorebook">导入世界书 JSON</button>
+            <button class="command-button command-small" type="button" data-action="exportLorebook">导出世界书 JSON</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Regex -->
+    <span class="section-anchor" id="sec-regex"></span>
+    <div class="card section-card">
+      <div class="card-title collapse-toggle" data-action="toggleCollapse">📐 正则替换 (Regex)</div>
+      <div class="card-desc">自动化处理文本内容——识别模式、替换文本、清理格式。</div>
+      <div class="collapse-body" id="regexBody">
+        <div id="regexEntries"></div>
+        <button class="command-button command-small" type="button" data-action="addRegexEntry">+ 添加正则规则</button>
+      </div>
+    </div>
+
+    <!-- Creator Info -->
+    <span class="section-anchor" id="sec-creator"></span>
+    <div class="card section-card">
+      <div class="card-title">创作者信息</div>
+      <div class="form-row">
+        <label>创作者名称</label>
+        <input type="text" data-field="creator" placeholder="你的名字">
+      </div>
+    </div>
+
+    <!-- Creator Notes -->
+    <span class="section-anchor" id="sec-notes"></span>
+    <div class="card section-card">
+      <div class="card-title">备注 (Creator Notes)</div>
+      <div class="card-desc">给使用者的说明。角色本身永远不会看到此内容。</div>
+      <div class="form-row">
+        <textarea data-field="creator_notes" rows="4" placeholder="例：一个随性的浪漫角色，适合慢节奏日常对话。已在 GPT-4 和 Claude 模型上测试。"></textarea>
+      </div>
+    </div>
+
+    <!-- Source -->
+    <span class="section-anchor" id="sec-source"></span>
+    <div class="card section-card">
+      <div class="card-title">来源 (Source)</div>
+      <div class="card-desc">角色卡的出处链接或作者标识。</div>
+      <div class="dynamic-list" id="sourceList"></div>
+      <button class="command-button command-small" type="button" data-action="addSource">+ 添加来源</button>
+    </div>
+
+    </div><!-- end cardSections -->
+
+    <!-- Standalone Lorebook Panel -->
+    <div class="standalone-panel" id="standaloneLorebook">
+      <div class="panel-header">
+        <h2>📖 独立世界书编辑器</h2>
+        <div class="panel-actions">
+          <button class="command-button command-ai" type="button" data-action="openAIGenerate">AI 生成</button>
+          <button class="command-button" type="button" data-action="stLB_import">导入 JSON</button>
+          <button class="command-button command-primary" type="button" data-action="stLB_export">导出 JSON</button>
+          <button class="command-button command-primary" type="button" data-action="stLB_new">新建</button>
+        </div>
+      </div>
+      <input type="file" id="stLBFileInput" accept=".json" class="hidden-input">
+      <div class="card section-card">
+        <div class="card-title">基本信息</div>
+        <div class="form-grid form-grid-two">
+          <div class="form-row">
+            <label>世界书名称</label>
+            <input type="text" id="stLB_name" placeholder="例：我的世界观" data-st-lb-field="name">
+          </div>
+          <div class="form-row">
+            <label>描述</label>
+            <input type="text" id="stLB_desc" placeholder="可选描述" data-st-lb-field="description">
+          </div>
+        </div>
+        <div class="form-grid form-grid-three">
+          <div class="form-row">
+            <label>扫描深度</label>
+            <input type="number" id="stLB_scan" value="50" min="1" data-st-lb-field="scan_depth">
+          </div>
+          <div class="form-row">
+            <label>Token 预算</label>
+            <input type="number" id="stLB_budget" value="1024" min="1" data-st-lb-field="token_budget">
+          </div>
+          <div class="form-row">
+            <label class="checkbox-row checkbox-align">
+              <input type="checkbox" id="stLB_recursive" data-st-lb-field="recursive_scanning">
+              递归扫描
+            </label>
+          </div>
+        </div>
+        <div id="stLB_tokenInfo" class="token-info-bar"></div>
+      </div>
+      <div class="card section-card">
+        <div class="card-title">条目列表 <span id="stLB_count" class="count-label"></span>
+          <button class="ai-btn" type="button" data-action="stLB_aiOptimizeAll">✨ AI一键优化全部</button>
+        </div>
+        <div id="stLB_entries"></div>
+        <div class="inline-actions inline-actions-spaced">
+          <button class="command-button command-small" type="button" data-action="stLB_addEntry">+ 添加条目</button>
+          <button class="command-button command-small" type="button" data-action="stLB_import">导入条目</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Standalone Regex Panel -->
+    <div class="standalone-panel" id="standaloneRegex">
+      <div class="panel-header">
+        <h2>📐 独立正则编辑器</h2>
+        <div class="panel-actions">
+          <button class="command-button command-ai" type="button" data-action="openAIGenerate">AI 生成</button>
+          <button class="command-button" type="button" data-action="stRX_import">导入 JSON</button>
+          <button class="command-button command-primary" type="button" data-action="stRX_export">导出 JSON</button>
+          <button class="command-button command-primary" type="button" data-action="stRX_new">新建</button>
+        </div>
+      </div>
+      <input type="file" id="stRXFileInput" accept=".json" class="hidden-input">
+      <div class="card section-card">
+        <div class="card-title">正则规则列表 <span id="stRX_count" class="count-label"></span></div>
+        <div id="stRX_entries"></div>
+        <div class="inline-actions inline-actions-spaced">
+          <button class="command-button command-small" type="button" data-action="stRX_addEntry">+ 添加规则</button>
+          <button class="command-button command-small" type="button" data-action="stRX_import">导入规则</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Novelist Panel -->
+    <div class="standalone-panel active" id="standaloneNovelist">
+      <div class="book-head">
+        <div class="nv-header-left">
+          <input type="text" id="nvProjectName" aria-label="小说标题" placeholder="未命名小说" data-nv-meta="projectName" class="nv-title-input">
+          <input type="text" id="nvAuthor" aria-label="作者" placeholder="作者" data-nv-meta="author" class="nv-author-input">
+        </div>
+        <span id="novelSaveState" role="status" title="本机草稿仅保留当前作品。用保存项目另存可携带的完整文件。">尚未写入</span>
+        <div class="book-actions" role="group" aria-label="管理项目">
+          <button class="command-button" type="button" data-action="nv_newProject">新建</button>
+          <button class="command-button" type="button" data-action="nv_loadProject" title="打开项目 (Ctrl+O)">打开项目</button>
+          <button class="command-button command-primary" type="button" data-action="nv_saveProject" id="novelSave" title="保存项目文件 (Ctrl+S)">保存项目</button>
+          <details class="book-menu">
+            <summary class="command-button">导出</summary>
+            <div class="book-pop">
+              <label class="export-option" id="novelSummaryChoice"><input type="checkbox" id="novelWithSummary" checked> 包含章节摘要</label>
+              <button type="button" data-action="nv_exportTxt">导出 TXT</button>
+              <button type="button" data-action="nv_exportMd">导出 Markdown</button>
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="book-tools">
+        <div class="nv-sidebar-mode">
+          <button type="button" class="pane-switch" data-action="nv_toggleSidebar" id="bookOutlineToggle" aria-controls="nvSidebar" aria-expanded="true">目录</button>
+          <div class="mode-toggle" role="group" aria-label="写作方式">
+            <button class="mode-btn active" type="button" data-action="nv_switchMode" data-mode="outline" aria-pressed="true">大纲驱动</button>
+            <button class="mode-btn" type="button" data-action="nv_switchMode" data-mode="freeform" aria-pressed="false">自由续写</button>
+          </div>
+        </div>
+        <div class="book-actions">
+          <button class="pane-switch" type="button" data-action="nv_openContinuity" title="检查故事记忆、设定、风格与批量任务">连续性中心</button>
+          <details class="book-menu">
+            <summary class="pane-switch">更多</summary>
+            <div class="book-pop">
+              <button type="button" data-action="nv_openPipelineTasks">任务中心</button>
+              <button type="button" data-action="nv_openUsage">用量统计</button>
+              <button type="button" data-action="nv_openContextPreview">预览本次上下文</button>
+              <button type="button" data-action="nv_openContextConfig">上下文配置</button>
+            </div>
+          </details>
+          <button class="pane-switch" type="button" data-action="nv_toggleEditorPanel" id="bookMaterialToggle" aria-controls="nvEditorPanel" aria-expanded="true">写作资料</button>
+        </div>
+      </div>
+      <input type="file" id="nvCharFileInput" accept=".json,.charx,.png" multiple class="hidden-input">
+      <input type="file" id="nvWBFileInput" accept=".json" multiple class="hidden-input">
+      <input type="file" id="nvNoteFileInput" accept=".txt,.md,.json" multiple class="hidden-input">
+      <input type="file" id="nvProjectFileInput" accept=".json" class="hidden-input">
+
+      <!-- Unified layout: sidebar + workspace -->
+      <div class="nv-layout">
+        <aside class="nv-sidebar" id="nvSidebar" aria-label="小说目录">
+          <section id="nvEpChapters">
+            <div class="book-rail-heading">
+              <h2>章节目录</h2>
+              <button class="command-button command-small" type="button" data-action="nv_addChapter" id="addBookChapter">＋ 新章节</button>
+            </div>
+            <div id="nvChapterList" class="nv-chapter-list"></div>
+          </section>
+          <details class="book-memory">
+            <summary>故事总览与记忆</summary>
+            <div class="inline-actions">
+              <button class="command-button command-small" type="button" data-action="nv_batchGenSummaries">批量摘要</button>
+              <button class="command-button command-small" type="button" data-action="nv_generateAllLongMemories">生成长记忆</button>
+            </div>
+            <div class="nv-story-overview" id="nvStoryOverview">
+              <div class="nv-story-overview-content" id="nvStoryOverviewContent"></div>
+            </div>
+            <div class="nv-ep-longmem">
+              <h3>长记忆</h3>
+              <div id="nvLongMemoryList" class="nv-longmem-list"></div>
+            </div>
+          </details>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="nv-workspace" id="nvWorkspace">
+          <!-- Outline mode -->
+          <div class="nv-outline-view" id="nvOutlineView">
+            <div class="nv-chapter-editor" id="nvChapterEditor">
+              <div class="nv-editor-empty" id="nvEditorEmpty">
+                <div class="book-begin">
+                  <div class="paper-glyph" aria-hidden="true"><i></i><i></i><i></i></div>
+                  <h1 id="novelStartTitle">从第一章开始</h1>
+                  <p>先写一段正文，再慢慢补齐人物和世界设定。</p>
+                  <button class="command-button command-primary" id="novelStart" type="button" data-action="nv_beginChapter">创建第一章</button>
+                  <p class="book-begin-hint">已有作品？用上方「打开项目」读取 .tavo-novel.json</p>
+                </div>
+              </div>
+              <div class="nv-editor-active hidden" id="nvEditorActive">
+                <div class="nv-editor-toolbar">
+                  <div class="nv-chapter-title-row">
+                    <input type="text" id="nvChapterTitle" aria-label="章节标题" placeholder="章节标题" data-nv-chapter="title">
+                    <span class="nv-status-badge" id="nvChapterStatus">计划</span>
+                  </div>
+                  <div class="nv-editor-actions">
+                    <button class="command-button command-primary" type="button" data-action="nv_continue" title="根据当前内容续写 (Ctrl+Enter)">续写</button>
+                    <button class="command-button" type="button" data-action="nv_pipeline" title="起草、审阅、核查、校对后选择是否采纳">流水线</button>
+                    <button class="command-button" type="button" data-action="nv_polish">润色</button>
+                    <button class="command-button" type="button" data-action="nv_markFinal" id="nvMarkFinal" title="手动确认正文；需要时在连续性中心执行提取">设为定稿</button>
+                    <details class="book-menu">
+                      <summary class="pane-switch">章节操作</summary>
+                      <div class="book-pop">
+                        <button type="button" data-action="nv_rewrite">重写本章</button>
+                        <button type="button" data-action="nv_chapterMemory">生成本章记忆</button>
+                        <button type="button" class="book-warn" data-action="nv_clearChapter">清空正文</button>
+                      </div>
+                    </details>
+                    <details class="book-menu book-typeset">
+                      <summary class="pane-switch">排版</summary>
+                      <div class="nv-typography-bar book-pop">
+                        <select id="nvTypoFont" title="字体">
+                          <option value="">默认字体</option>
+                          <option value="SimSun, STSong, serif">宋体</option>
+                          <option value="SimHei, STHeiti, sans-serif">黑体</option>
+                          <option value="KaiTi, STKaiti, serif">楷体</option>
+                          <option value="FangSong, STFangsong, serif">仿宋</option>
+                          <option value="'Microsoft YaHei', sans-serif">微软雅黑</option>
+                          <option value="DengXian, sans-serif">等线</option>
+                          <option value="'PingFang SC', sans-serif">苹方</option>
+                          <option value="STXingkai, cursive">华文行楷</option>
+                        </select>
+                        <select id="nvTypoSize" title="字号">
+                          <option value="">字号</option>
+                          <option value="12">12px</option>
+                          <option value="14">14px</option>
+                          <option value="15">15px</option>
+                          <option value="16">16px</option>
+                          <option value="18">18px</option>
+                          <option value="20">20px</option>
+                          <option value="22">22px</option>
+                          <option value="24">24px</option>
+                          <option value="26">26px</option>
+                          <option value="28">28px</option>
+                          <option value="30">30px</option>
+                          <option value="32">32px</option>
+                          <option value="34">34px</option>
+                          <option value="36">36px</option>
+                          <option value="38">38px</option>
+                          <option value="40">40px</option>
+                          <option value="42">42px</option>
+                          <option value="44">44px</option>
+                          <option value="46">46px</option>
+                          <option value="48">48px</option>
+                          <option value="50">50px</option>
+                        </select>
+                        <select id="nvTypoLineHeight" title="行高">
+                          <option value="">行高</option>
+                          <option value="1.2">1.2</option>
+                          <option value="1.4">1.4</option>
+                          <option value="1.5">1.5</option>
+                          <option value="1.6">1.6</option>
+                          <option value="1.8">1.8</option>
+                          <option value="2.0">2.0</option>
+                          <option value="2.2">2.2</option>
+                          <option value="2.4">2.4</option>
+                        </select>
+                        <select id="nvTypoLetterSpacing" title="字间距">
+                          <option value="">字距</option>
+                          <option value="0">0px</option>
+                          <option value="0.5">0.5px</option>
+                          <option value="1">1px</option>
+                          <option value="1.5">1.5px</option>
+                          <option value="2">2px</option>
+                          <option value="3">3px</option>
+                          <option value="4">4px</option>
+                        </select>
+                        <div class="nv-theme-picker" role="group" aria-label="阅读主题">
+                          <span class="nv-theme-label">阅读主题</span>
+                          <button class="nv-theme-option" type="button" data-action="nv_typoTheme" data-theme="light" aria-pressed="false" title="浅色阅读：米纸底与墨绿字">
+                            <span class="nv-theme-preview nv-theme-preview-light" aria-hidden="true"></span>
+                            <span>浅色</span>
+                          </button>
+                          <button class="nv-theme-option" type="button" data-action="nv_typoTheme" data-theme="dark" aria-pressed="false" title="深色阅读：墨绿底与米色字">
+                            <span class="nv-theme-preview nv-theme-preview-dark" aria-hidden="true"></span>
+                            <span>深色</span>
+                          </button>
+                        </div>
+                        <div class="nv-bg-picker" role="group" aria-label="品牌底色" title="自定义品牌底色">
+                          <button class="nv-bg-swatch" type="button" data-action="nv_typoBg" data-bg="#F5F1EB" aria-label="品牌米"></button>
+                          <button class="nv-bg-swatch" type="button" data-action="nv_typoBg" data-bg="#C9A87C" aria-label="品牌金"></button>
+                          <button class="nv-bg-swatch" type="button" data-action="nv_typoBg" data-bg="#1F4A48" aria-label="品牌绿"></button>
+                        </div>
+                      </div>
+                    </details>
+                    <span class="nv-word-count" id="nvWordCount">0 字</span>
+                  </div>
+                </div>
+                <div class="form-row nv-content-row">
+                  <textarea id="nvChapterContent" rows="20" placeholder="写下第一句话…" aria-label="章节正文" data-nv-chapter="content"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Freeform mode -->
+          <div class="nv-freeform-view hidden" id="nvFreeformView">
+            <div class="nv-freeform-content" id="nvFreeformContent">
+              <!-- Segments rendered dynamically -->
+            </div>
+            <div class="nv-freeform-controls">
+              <textarea id="nvSteerInput" rows="3" aria-label="续写指令或手写正文" placeholder="输入正文后加入书稿，或写一句提示让 AI 续写…"></textarea>
+              <div class="nv-freeform-actions">
+                <button class="command-button command-ai" type="button" data-action="nv_freeformContinue">续写</button>
+                <button class="command-button command-ai" type="button" data-action="nv_freeformPipeline" title="多角色流水线续写">流水线</button>
+                <button class="command-button" type="button" data-action="nv_freeformAddUser">加入正文</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="nv-editor-panel" id="nvEditorPanel" aria-label="写作资料">
+          <div class="book-rail-heading"><h2>本书资料</h2></div>
+          <div class="nv-sidebar-section nv-sidebar-resources">
+            <div class="nv-res-tabs">
+              <button class="nv-res-tab active" type="button" data-action="nv_switchResTab" data-restab="characters">人物卡</button>
+              <button class="nv-res-tab" type="button" data-action="nv_switchResTab" data-restab="worldbooks">世界书</button>
+              <button class="nv-res-tab" type="button" data-action="nv_switchResTab" data-restab="notes">笔记</button>
+              <button class="nv-res-tab" type="button" data-action="nv_switchResTab" data-restab="presets">预设</button>
+            </div>
+            <div class="nv-res-content" id="nvResContent">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+          <p class="book-rail-note">在「辅助工具」制作角色卡或世界书后，导出文件再导入本书。不会自动覆盖已引用的资料。</p>
+        </aside>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Inspector Panel -->
+  <aside class="inspector-panel" id="previewPanel" aria-label="实时检查器">
+    <div class="inspector-header">
+      <div>
+        <h3>实时检查器</h3>
+        <p id="saveState">草稿待同步</p>
+      </div>
+      <button class="command-button command-small" type="button" data-action="copyJSON">复制 JSON</button>
+    </div>
+    <div class="completion-meter">
+      <div class="completion-ring" id="completionScore">0%</div>
+      <div>
+        <strong>角色卡完整度</strong>
+        <span>关键字段和导出准备状态</span>
+      </div>
+    </div>
+    <div class="field-checklist" id="fieldChecklist"></div>
+    <div class="preview-tabs">
+      <button class="preview-tab active" type="button" data-action="switchPreview" data-preview="json">JSON</button>
+      <button class="preview-tab" type="button" data-action="switchPreview" data-preview="card">卡片视图</button>
+    </div>
+    <div class="preview-content" id="previewContent"></div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-atomic="true"></div>
+
+<!-- AI Settings Modal -->
+<dialog id="novelReplace" aria-labelledby="novelReplaceTitle">
+  <form method="dialog">
+    <h3 id="novelReplaceTitle">要先保存当前项目吗？</h3>
+    <p>切换作品会替换本机草稿。另存为项目文件，可以保留正文、资料和写作进度。</p>
+    <div class="book-actions">
+      <button class="command-button" value="cancel" autofocus>取消</button>
+      <button class="command-button book-warn" value="discard">不保存，继续</button>
+      <button class="command-button command-primary" value="save">保存并继续</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="modal-overlay" id="aiSettingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>AI 设置</h3>
+      <button class="btn-icon" type="button" data-action="closeAISettings" aria-label="关闭 AI 设置">✕</button>
+    </div>
+    <div class="modal-body">
+      <section class="local-qwen" aria-label="本机轻量模型" id="localQwen">
+        <div class="local-qwen-head">
+          <strong>Qwen 0.5B · 本机轻量模型</strong>
+          <span id="localQwenState" role="status">检查中</span>
+        </div>
+        <p class="hint">适合取名、短句润色。长篇续写、事实核查和复杂格式容易出错，建议使用更强的模型。</p>
+        <p class="hint" id="localQwenHelp">可选，魔搭国内下载约 469 MB。启用前不影响原有模型。</p>
+        <progress id="localQwenProgress" class="hidden" aria-label="模型下载进度"></progress>
+        <div class="inline-actions">
+          <button type="button" data-action="localQwenAction" id="localQwenAction" class="command-button" disabled>检查中</button>
+          <button type="button" data-action="localQwenTrial" id="localQwenTrial" class="command-button hidden">试写一句</button>
+          <button type="button" data-action="localQwenStop" id="localQwenStop" class="command-button hidden">停用并切回原模型</button>
+        </div>
+        <output id="localQwenResult" class="hidden" aria-live="polite"></output>
+        <details><summary>版本、来源与许可</summary>
+          <div class="hint">Qwen2.5-0.5B-Instruct · Q4_K_M（Apache-2.0）· 魔搭 Qwen 官方仓库，按文件长度与 SHA-256 校验。仅首次下载需联网。llama.cpp b13171（MIT），Windows x64 CPU，16,384 Token。许可见安装包资源中的 NOTICE.txt。</div>
+        </details>
+      </section>
+      <div id="primaryProviderSettings">
+      <div class="form-row">
+        <label for="llmProvider">常用模型</label>
+        <select id="llmProvider" data-action-change="updateProviderPanels">
+          <option value="openai_compat">OpenAI 兼容 API（默认）</option>
+          <option value="grok_cli">Grok（官方 CLI OAuth）</option>
+        </select>
+        <div class="hint">启用上方本机模型时，不会改动这里的配置。</div>
+      </div>
+
+      <div id="openaiCompatPanel">
+        <div class="form-row">
+          <label for="llmUrl">API 地址 (Base URL)</label>
+          <input type="text" id="llmUrl" placeholder="例：https://api.openai.com 或 https://api.deepseek.com">
+          <div class="hint">填写到域名即可，工具自动拼接 /v1/chat/completions。也可填写完整地址。</div>
+        </div>
+        <div class="form-row">
+          <label for="llmApiKey">API Key</label>
+          <input type="password" id="llmApiKey" placeholder="sk-...">
+          <div class="hint">密钥保存在本机应用数据中。调用模型时，所需密钥和请求内容会发送到你配置的服务。</div>
+        </div>
+        <div class="form-row">
+          <label for="llmModel">模型名称</label>
+          <input type="text" id="llmModel" placeholder="例：gpt-4o, deepseek-chat, claude-3-sonnet">
+        </div>
+      </div>
+
+      <div id="grokCliPanel" class="hidden">
+        <div class="form-row">
+          <label>Grok 状态</label>
+          <div id="grokStatusText" class="grok-status">未检测</div>
+          <div id="grokStatusDetail" class="hint"></div>
+        </div>
+        <div class="form-row">
+          <label>CLI 路径（可选覆盖）</label>
+          <input type="text" id="grokCliPath" placeholder="留空则自动检测 grok 可执行文件">
+        </div>
+        <div class="form-row">
+          <label>模型</label>
+          <input type="text" id="grokModel" placeholder="grok-4.5" value="grok-4.5">
+          <div class="hint">默认 grok-4.5。可手工填写模型 ID。</div>
+        </div>
+        <div class="form-row">
+          <label>推理强度（可选）</label>
+          <input type="text" id="grokReasoning" placeholder="由当前 CLI 支持情况决定，可留空">
+        </div>
+        <div id="grokInstallHints" class="grok-install-box hidden">
+          <div class="hint"><strong>未检测到官方 Grok CLI</strong>。请自行安装后点击「重新检测」。应用不会自动执行远程安装脚本。</div>
+          <div class="inline-actions grok-install-actions">
+            <button class="command-button" type="button" data-action="copyGrokInstallWin">复制 Windows 安装命令</button>
+            <button class="command-button" type="button" data-action="copyGrokInstallUnix">复制 macOS/Linux 命令</button>
+            <button class="command-button" type="button" data-action="copyGrokInstallNpm">复制 npm 安装命令</button>
+            <a class="command-button" href="https://docs.x.ai/build/overview" target="_blank" rel="noopener">官方文档</a>
+          </div>
+        </div>
+        <div class="inline-actions grok-auth-actions">
+          <button class="command-button" type="button" data-action="grokDetectCli">重新检测</button>
+          <button class="command-button command-primary" type="button" data-action="grokLoginBrowser">浏览器登录</button>
+          <button class="command-button" type="button" data-action="grokLoginDevice">设备码登录</button>
+          <button class="command-button" type="button" data-action="grokCancelLogin">取消登录</button>
+          <button class="command-button" type="button" data-action="grokLogout">退出登录</button>
+          <button class="command-button" type="button" data-action="grokTestConnection">测试连接</button>
+          <button class="command-button" type="button" data-action="grokShowDiagnostics">高级诊断</button>
+        </div>
+        <pre id="grokLoginLog" class="grok-login-log hidden" aria-label="Grok 登录/诊断输出"></pre>
+        <div class="hint hint-spaced">
+          隐私说明：官方 CLI OAuth 会访问 xAI/Grok 认证与推理服务；小说上下文会发送到你已登录的 Grok 服务。
+          tavo-maker 不保管 OAuth Token，不读取 ~/.grok 凭据文件。可随时退出登录。企业网络可能需要放行官方 HTTPS 域名。
+        </div>
+      </div>
+      <details class="llm-context-window-box" id="advancedModelWindow">
+        <summary>高级：模型上下文 <span id="modelWindowHint"></span></summary>
+        <div class="form-row">
+          <label for="llmContextWindowMode">模型最大上下文</label>
+          <select id="llmContextWindowMode">
+            <option value="auto">自动识别</option>
+            <option value="manual">手工填写</option>
+          </select>
+          <div class="inline-actions">
+            <input type="number" id="llmContextWindowTokens" aria-label="手工窗口 Token 数" min="16000" max="4000000" step="1" placeholder="16,000 到 4,000,000">
+            <button class="command-button" type="button" data-action="detectModelContextWindow">重新识别</button>
+          </div>
+          <div class="hint">手工值为 16,000 至 4,000,000 Token，按实际模型窗口填写。优先使用手工值，其次尝试 Provider 模型元数据，最后使用保守内置模型表。无法自动识别时不会静默套用；可在此处手工填写，或在小说家「更多 → 上下文配置」中点选 200K/512K/1M 直接套用。</div>
+          <div class="llm-context-window-result"><span id="llmContextWindowDetected">未识别</span><span id="llmContextWindowSource">暂无识别来源</span></div>
+        </div>
+      </details>
+      </div>
+      <div class="inline-actions inline-actions-spaced ai-settings-actions">
+        <button class="command-button command-primary" type="button" data-action="saveAISettings" id="savePrimarySettings">保存设置</button>
+        <button class="command-button" type="button" data-action="testAIConnection" id="testPrimarySettings">测试连接</button>
+        <button class="command-button" type="button" data-action="closeAISettings">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI Generate Modal -->
+<div class="modal-overlay" id="aiGenerateModal">
+  <div class="modal gen-modal">
+    <div class="modal-header">
+      <h3 id="aiGenTitle">🤖 AI 一键生成</h3>
+      <button class="btn-icon" type="button" data-action="closeAIGenerate">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="aiGenInputArea">
+        <div class="form-row">
+          <label id="aiGenLabel">角色简介</label>
+          <textarea id="aiGenDesc" rows="6" placeholder="用一段话描述你想要的角色。"></textarea>
+        </div>
+      </div>
+      <div id="aiGenOptimizeHint" class="optimize-hint hidden">
+        <p class="optimize-title">将读取当前角色卡所有字段，AI 一次性优化全部内容</p>
+        <p class="optimize-desc">优化范围：描述、性格、场景、开场消息、对话示例、系统提示词等</p>
+      </div>
+      <div class="inline-actions">
+        <button class="command-button command-primary" type="button" id="aiGenStartBtn" data-action="aiGenerateAll">开始生成</button>
+        <button class="command-button" type="button" data-action="closeAIGenerate">关闭</button>
+      </div>
+      <div id="aiGenProgress" class="hidden progress-panel">
+        <div class="progress-wrap">
+          <div class="progress-bar-outer"><div class="progress-bar-inner" id="aiGenBar"></div></div>
+          <div class="progress-info">
+            <span class="status" id="aiGenStatus">正在生成...</span>
+            <span class="pct" id="aiGenPct">0%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Novelist Context Config Modal -->
+<div class="modal-overlay" id="nvContextModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>上下文窗口配置</h3>
+      <button class="btn-icon" type="button" data-action="nv_closeContextConfig">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="nv-context-summary-box">
+        <div><span>当前模型</span><strong id="nvCtxModelName">未设置</strong></div>
+        <div><span>模型最大上下文</span><strong id="nvCtxModelTokens">未识别</strong></div>
+        <div><span>识别来源</span><strong id="nvCtxModelSource">识别来源：unknown</strong></div>
+        <div><span>预计可用输入</span><strong id="nvCtxPlannedInput">等待模型上下文识别</strong></div>
+      </div>
+      <div class="form-row">
+        <label>配置方式</label>
+        <select id="nvCtxMode">
+          <option value="simple">简化预设</option>
+          <option value="advanced">高级设置</option>
+        </select>
+        <div class="hint">新项目默认使用简化预设。模型上下文未识别时，可直接点选 200K/512K/1M 套用（不会静默自动套用）。高级设置修改预算后会切到 custom，不会被自动识别覆盖。</div>
+      </div>
+      <div class="nv-context-preset-grid" id="nvCtxPresetGrid"></div>
+      <div id="nvCtxSimplePanel" class="nv-context-simple-options">
+        <label class="checkbox-row"><input type="checkbox" id="nvCtxIncludeResSimple" checked> 包含资料</label>
+        <label class="checkbox-row"><input type="checkbox" id="nvCtxAutoSummarySimple"> 自动摘要</label>
+        <label>Pipeline 模式
+          <select id="nvCtxPipeModeSimple"><option value="full">完整模式</option><option value="review">轻量模式</option></select>
+        </label>
+      </div>
+      <div class="nv-context-status" id="nvCtxContextStatus"></div>
+      <div id="nvCtxAdvancedPanel" class="nv-context-advanced-panel hidden">
+        <div class="form-row form-row-divided"><label>Token 预算（高级设置）</label><div class="hint">以下数值统一使用 Token。旧项目的字符预算只在兼容模式保留，不会在加载时强制换算。</div></div>
+        <div class="nv-context-budget-grid">
+          <label>最近前文<input type="number" id="nvCtxRecentBudget" min="0" step="1"></label>
+          <label>故事概况<input type="number" id="nvCtxSummaryBudgetTokens" min="0" step="1"></label>
+          <label>长记忆<input type="number" id="nvCtxMemoryBudget" min="0" step="1"></label>
+          <label>故事记忆<input type="number" id="nvCtxStoryMemoryBudget" min="0" step="1" placeholder="自动"></label>
+          <label>设定台账<input type="number" id="nvCtxCanonFactsBudget" min="0" step="1" placeholder="自动"></label>
+          <label>风格画像<input type="number" id="nvCtxStyleProfileBudget" min="0" step="1" placeholder="自动"></label>
+        </div>
+        <div class="hint">预算以 Token 为单位，留空使用自动分配，0 表示不加入此类资料。旧版字符额度不会自动换算。</div>
+      <div class="form-row">
+        <label>上下文策略
+          <span class="tip" data-tip="控制发送给 LLM 的前文内容量">?</span>
+        </label>
+        <select id="nvCtxStrategy">
+          <option value="sliding">滑动窗口（推荐）</option>
+          <option value="full">全文上下文</option>
+          <option value="custom">自定义范围</option>
+        </select>
+      </div>
+      <div class="form-row" id="nvCtxSlidingRow">
+        <label>窗口大小（字符数）</label>
+        <input type="number" id="nvCtxWindowSize" value="50000" min="500" max="500000">
+        <div class="hint">保留最近 N 个字符的前文内容</div>
+      </div>
+      <div class="form-row hidden" id="nvCtxCustomRow">
+        <label>章节范围</label>
+        <div class="form-grid form-grid-two">
+          <div><label>起始章节 #</label><input type="number" id="nvCtxCustomStart" value="0" min="0"></div>
+          <div><label>结束章节 #（-1=到末尾）</label><input type="number" id="nvCtxCustomEnd" value="-1"></div>
+        </div>
+      </div>
+      <div class="form-row">
+          <label>角色设定预算（Token）</label>
+        <input type="number" id="nvCtxCharBudget" value="50000" min="0" max="200000">
+          <div class="hint">角色描述资料的最大 Token 数</div>
+      </div>
+      <div class="form-row">
+          <label>世界书预算（Token）</label>
+        <input type="number" id="nvCtxWBBudget" value="50000" min="0" max="200000">
+          <div class="hint">世界观设定资料的最大 Token 数</div>
+      </div>
+      <div class="form-row">
+          <label>笔记预算（Token）</label>
+        <input type="number" id="nvCtxNoteBudget" value="30000" min="0" max="200000">
+          <div class="hint">笔记上下文的最大 Token 数</div>
+      </div>
+      <div class="form-row">
+          <label>预设提示词预算（Token）</label>
+        <input type="number" id="nvCtxPresetBudget" value="10000" min="0" max="200000">
+          <div class="hint">系统预设提示词的最大 Token 数</div>
+      </div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="nvCtxIncludeRes" checked>
+          包含载入的资料（人物卡、世界书、笔记）
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="nvCtxElasticAllocation">
+          弹性预算分配（按素材实际规模自适应）
+        </label>
+      </div>
+      <div class="form-row form-row-divided">
+        <label>故事进展概况
+          <span class="tip" data-tip="将各章节摘要作为故事进展概况传递给 LLM，防止长篇小说前后脱节">?</span>
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="nvCtxEnableSummary" checked>
+          启用故事进展概况
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="nvCtxAutoSummary">
+          章节完成后自动生成摘要（默认关闭）
+        </label>
+      </div>
+      <div class="form-row form-row-divided">
+        <label>长记忆（TF-IDF 向量检索）
+          <span class="tip" data-tip="每章应用编辑后自动生成记忆摘要，生成新章节时根据语义相关性检索注入">?</span>
+        </label>
+      </div>
+      <div class="form-row">
+        <label>每章摘要字数</label>
+        <input type="number" id="nvCtxMemLength" value="200" min="50" max="1000">
+        <div class="hint">每章记忆摘要的目标字数</div>
+      </div>
+      <div class="form-row">
+        <label>向量检索 Top-K</label>
+        <input type="number" id="nvCtxMemTopK" value="10" min="1" max="50">
+        <div class="hint">生成时注入最相关的 K 条历史摘要</div>
+      </div>
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input type="checkbox" id="nvCtxMemAutoGen" checked>
+          应用编辑时自动生成记忆摘要
+        </label>
+      </div>
+
+      <div class="form-row form-row-divided">
+        <label>流水线写作配置
+          <span class="tip" data-tip="多角色流水线使用 4 次 LLM 调用（初稿+审阅+核查+校对），总消耗约为单次续写的 2-3 倍">?</span>
+        </label>
+      </div>
+      <div class="form-row">
+        <label>流水线模式</label>
+        <select id="nvCtxPipeMode">
+          <option value="full">完整模式（初稿 → 审阅+核查并行 → 校对）</option>
+          <option value="review">轻量模式（初稿 → 审阅 → 校对）</option>
+        </select>
+        <div class="hint">完整模式将审阅与事实核查并行执行；轻量模式减少一次调用。</div>
+      </div>
+      <div class="form-row">
+        <label>初稿 Token 预算</label>
+        <input type="number" id="nvCtxPipeDraftTokens" value="4000" min="500" max="8000">
+      </div>
+      <div class="form-row">
+        <label>审阅 Token 预算</label>
+        <input type="number" id="nvCtxPipeReviewTokens" value="1500" min="300" max="4000">
+      </div>
+      <div class="form-row">
+        <label>核查 Token 预算</label>
+        <input type="number" id="nvCtxPipeFactTokens" value="1500" min="300" max="4000">
+      </div>
+      <div class="form-row">
+        <label>校对 Token 预算</label>
+        <input type="number" id="nvCtxPipeProofTokens" value="4000" min="500" max="8000">
+      </div>
+
+      </div>
+      <div class="inline-actions">
+        <button class="command-button" type="button" data-action="nv_restoreAutoContext">恢复自动匹配</button>
+        <button class="command-button command-primary" type="button" data-action="nv_saveContextConfig">保存配置</button>
+        <button class="command-button" type="button" data-action="nv_closeContextConfig">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Prompt Modal (replaces window.prompt for Electron) -->
+<div class="modal-overlay" id="nvPromptModal">
+  <div class="modal prompt-modal">
+    <div class="modal-header">
+      <h3 id="nvPromptTitle">输入</h3>
+      <button class="btn-icon" type="button" data-action="nv_cancelPrompt">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="text" id="nvPromptInput" class="prompt-input">
+      <div class="inline-actions prompt-actions">
+        <button class="command-button command-primary" type="button" data-action="nv_confirmPrompt">确定</button>
+        <button class="command-button" type="button" data-action="nv_cancelPrompt">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pipeline Modal -->
+<div class="modal-overlay" id="nvUsageModal">
+  <div class="modal nv-insight-modal"><div class="modal-header"><h3>小说模块用量统计</h3><button class="btn-icon" type="button" data-action="nv_closeInsight" data-modal="nvUsageModal">✕</button></div><div class="modal-body" id="nvUsageContent"></div></div>
+</div>
+<div class="modal-overlay" id="nvPipelineTasksModal">
+  <div class="modal nv-insight-modal"><div class="modal-header"><h3>流水线任务中心</h3><button class="btn-icon" type="button" data-action="nv_closeInsight" data-modal="nvPipelineTasksModal">✕</button></div><div class="modal-body" id="nvPipelineTasksContent"></div></div>
+</div>
+<div class="modal-overlay" id="nvContextPreviewModal">
+  <div class="modal nv-insight-modal"><div class="modal-header"><h3>本次上下文预览</h3><button class="btn-icon" type="button" data-action="nv_closeInsight" data-modal="nvContextPreviewModal">✕</button></div><div class="modal-body" id="nvContextPreviewContent"></div></div>
+</div>
+<!-- Novelist Continuity Center Modal -->
+<div class="modal-overlay" id="nvContinuityModal">
+  <div class="modal nv-insight-modal">
+    <div class="modal-header">
+      <h3>连续性中心</h3>
+      <button class="btn-icon" type="button" aria-label="关闭连续性中心" data-action="nv_closeInsight" data-modal="nvContinuityModal">✕</button>
+    </div>
+    <div class="modal-body" id="nvContinuityContent">
+      <div id="nvContinuityStatus" class="nv-continuity-status" role="status"></div>
+
+      <section class="nv-continuity-block">
+        <div class="nv-continuity-head">
+          <h4>故事记忆</h4>
+          <div class="nv-continuity-actions">
+            <button class="btn btn-sm" type="button" data-action="nv_runOutboxNow" title="用当前模型更新记忆与设定；仅重试未完成的任务">执行后写作队列</button>
+            <button class="btn btn-sm" type="button" data-action="nv_runCheckpoint">生成记忆检查点</button>
+            <button class="btn btn-sm" type="button" data-action="nv_refreshContinuity">刷新</button>
+          </div>
+        </div>
+        <div id="nvContinuityMemory" class="nv-continuity-section"></div>
+      </section>
+
+      <section class="nv-continuity-block">
+        <div class="nv-continuity-head">
+          <h4>批量写作</h4>
+          <div class="nv-continuity-actions">
+            <label class="nv-continuity-count" for="nvBatchCount">数量
+              <input type="number" id="nvBatchCount" min="1" max="10" value="3">
+            </label>
+            <button class="btn btn-sm" type="button" data-action="nv_batchPrepare">规划批量</button>
+            <button class="btn btn-sm" type="button" data-action="nv_batchStart">开始批量</button>
+            <button class="btn btn-sm" type="button" data-action="nv_batchStop">停止批量</button>
+            <button class="btn btn-sm" type="button" data-action="nv_clearBatch">清空批量</button>
+          </div>
+        </div>
+        <p class="book-advice">先定稿并更新记忆，再为后面的连续空章排计划。规划不调用模型。</p>
+        <div id="nvContinuityBatch" class="nv-continuity-section"></div>
+      </section>
+
+      <section class="nv-continuity-block">
+        <div class="nv-continuity-head">
+          <h4>设定台账</h4>
+          <div class="nv-continuity-actions">
+            <button class="btn btn-sm" type="button" data-action="nv_runCanonExtract">提取设定事实</button>
+          </div>
+        </div>
+        <div id="nvContinuityCanon" class="nv-continuity-section"></div>
+      </section>
+
+      <section class="nv-continuity-block">
+        <div class="nv-continuity-head">
+          <h4>风格画像</h4>
+          <div class="nv-continuity-actions">
+            <button class="btn btn-sm" type="button" data-action="nv_buildStyleProfileV2">生成风格画像</button>
+          </div>
+        </div>
+        <div id="nvContinuityStyle" class="nv-continuity-section"></div>
+      </section>
+
+      <section class="nv-continuity-block">
+        <div class="nv-continuity-head">
+          <h4>治理与用量</h4>
+        </div>
+        <div id="nvContinuityGovernor" class="nv-continuity-section"></div>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="nvNotePickerModal">
+  <div class="modal nv-insight-modal">
+    <div class="modal-header"><h3>选择参与笔记</h3><button class="btn-icon" type="button" data-action="nv_closeNotePicker">✕</button></div>
+    <div class="modal-body" id="nvNotePickerContent"></div>
+    <div class="inline-actions"><button class="command-button command-primary" type="button" data-action="nv_closeNotePicker">完成</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="nvStyleProfileModal">
+  <div class="modal nv-insight-modal">
+    <div class="modal-header"><h3>风格画像</h3><button class="btn-icon" type="button" data-action="nv_closeStyleProfile">✕</button></div>
+    <div class="modal-body" id="nvStyleProfileContent"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="nvPipelineModal">
+  <div class="modal nv-pipeline-modal">
+    <div class="modal-header">
+      <h3>多角色流水线写作</h3>
+      <button class="btn-icon" type="button" data-action="nv_cancelPipeline" title="关闭">✕</button>
+    </div>
+    <div class="modal-body nv-pipeline-body">
+
+      <!-- Progress indicator -->
+      <div class="nv-pipeline-progress">
+        <div class="nv-pipeline-stage" id="nvPPStage1">
+          <span class="nv-pipeline-dot"></span>
+          <span class="nv-pipeline-label">初稿作者</span>
+          <span class="nv-pipeline-status" id="nvPPStage1Status">等待</span>
+        </div>
+        <div class="nv-pipeline-connector"></div>
+        <div class="nv-pipeline-stage" id="nvPPStage2">
+          <span class="nv-pipeline-dot"></span>
+          <span class="nv-pipeline-label">审阅 + 核查</span>
+          <span class="nv-pipeline-status" id="nvPPStage2Status">等待</span>
+        </div>
+        <div class="nv-pipeline-connector"></div>
+        <div class="nv-pipeline-stage" id="nvPPStage3">
+          <span class="nv-pipeline-dot"></span>
+          <span class="nv-pipeline-label">终审校对</span>
+          <span class="nv-pipeline-status" id="nvPPStage3Status">等待</span>
+        </div>
+      </div>
+
+      <!-- Intermediate results (collapsible) -->
+      <details class="nv-pipeline-details">
+        <summary>初稿内容</summary>
+        <div class="nv-pipeline-preview" id="nvPipelineDraft"></div>
+      </details>
+      <details class="nv-pipeline-details">
+        <summary>审阅意见</summary>
+        <div class="nv-pipeline-preview" id="nvPipelineReview"></div>
+      </details>
+      <details class="nv-pipeline-details">
+        <summary>事实核查</summary>
+        <div class="nv-pipeline-preview" id="nvPipelineFactCheck"></div>
+      </details>
+
+      <!-- Final result -->
+      <div class="nv-pipeline-result hidden" id="nvPipelineResult">
+        <div class="nv-pipeline-result-header">
+          <span>最终成果</span>
+          <span class="nv-pipeline-wordcount" id="nvPipelineWordCount"></span>
+        </div>
+        <div class="nv-pipeline-final-text" id="nvPipelineFinalText"></div>
+      </div>
+
+      <!-- Actions -->
+      <div class="nv-pipeline-actions hidden" id="nvPipelineActions">
+        <button class="command-button command-primary" type="button" data-action="nv_pipelineAccept">采纳</button>
+        <button class="command-button" type="button" data-action="nv_pipelineReject">放弃</button>
+      </div>
+
+      <!-- Cancel button (shown during pipeline) -->
+      <div class="nv-pipeline-cancel" id="nvPipelineCancel">
+        <button id="nvPipelineCancelAction" class="command-button command-small" type="button" data-action="nv_cancelPipeline">取消流水线</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+</template>
+<template id="desktopModules">
+<script src="src/renderer/ui.js"></script>
+<script src="src/renderer/local-qwen.js"></script>
+<script src="src/renderer/app.js"></script>
+<script src="src/renderer/novelist-context-planner.js"></script>
+<script src="src/renderer/novelist-note-engine.js"></script>
+<script src="src/renderer/novelist-project-state.js"></script>
+<script src="src/renderer/novelist-digest.js"></script>
+<script src="src/renderer/novelist-story-memory.js"></script>
+<script src="src/renderer/novelist-canon.js"></script>
+<script src="src/renderer/novelist-style-analytics.js"></script>
+<script src="src/renderer/novelist-elastic-budget.js"></script>
+<script src="src/renderer/novelist-batch.js"></script>
+<script src="src/renderer/novelist-governor.js"></script>
+<script src="src/renderer/novelist-quality-gates.js"></script>
+<script src="src/renderer/novelist-repair-patch.js"></script>
+<script src="src/renderer/workspace.js"></script>
+<script src="src/renderer/novelist.js"></script>
+</template>
+</body>
+</html>

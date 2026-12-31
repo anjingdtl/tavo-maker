@@ -1,0 +1,115 @@
+{
+  "name": "回声湾手册",
+  "description": "小镇绘图员舟舟的三条渡口笔记。",
+  "scan_depth": 50,
+  "token_budget": 512,
+  "recursive_scanning": false,
+  "extensions": {},
+  "entries": {
+    "1": {
+      "uid": 1,
+      "key": [
+        "苇灯渡",
+        "渡口"
+      ],
+      "keysecondary": [],
+      "comment": "苇灯渡",
+      "content": "苇灯渡有两条渡船。早班系蓝绳，晚班系红绳。渡口的铜铃只报靠岸，不报开船。",
+      "constant": false,
+      "selective": false,
+      "selectiveLogic": 0,
+      "order": 1,
+      "position": 0,
+      "disable": false,
+      "probability": 100,
+      "useProbability": true,
+      "displayIndex": 1,
+      "name": "苇灯渡",
+      "case_sensitive": false,
+      "enabled": true,
+      "id": 1,
+      "insertion_order": 1,
+      "priority": 1,
+      "use_regex": false,
+      "extensions": {
+        "depth": 4,
+        "weight": 10,
+        "addMemo": true,
+        "displayIndex": 1,
+        "useProbability": true,
+        "characterFilter": null,
+        "excludeRecursion": true
+      }
+    },
+    "2": {
+      "uid": 2,
+      "key": [
+        "回声湾",
+        "画外的河"
+      ],
+      "keysecondary": [],
+      "comment": "回声湾",
+      "content": "每到秋分，回声湾就会退水，露出一排旧桥桩。过去的绘图员把浅滩留成了空白，舟舟每年都回来补上一笔。",
+      "constant": false,
+      "selective": false,
+      "selectiveLogic": 0,
+      "order": 2,
+      "position": 0,
+      "disable": false,
+      "probability": 100,
+      "useProbability": true,
+      "displayIndex": 2,
+      "name": "回声湾",
+      "case_sensitive": false,
+      "enabled": true,
+      "id": 2,
+      "insertion_order": 2,
+      "priority": 2,
+      "use_regex": false,
+      "extensions": {
+        "depth": 4,
+        "weight": 10,
+        "addMemo": true,
+        "displayIndex": 2,
+        "useProbability": true,
+        "characterFilter": null,
+        "excludeRecursion": true
+      }
+    },
+    "3": {
+      "uid": 3,
+      "key": [
+        "折角地图",
+        "蓝铅笔"
+      ],
+      "keysecondary": [],
+      "comment": "折角地图",
+      "content": "地图左上角折起，表示路线还没走过。只有亲眼看见两岸的路标，绘图员才能用蓝铅笔把虚线连实。",
+      "constant": false,
+      "selective": false,
+      "selectiveLogic": 0,
+      "order": 3,
+      "position": 0,
+      "disable": false,
+      "probability": 100,
+      "useProbability": true,
+      "displayIndex": 3,
+      "name": "折角地图",
+      "case_sensitive": false,
+      "enabled": true,
+      "id": 3,
+      "insertion_order": 3,
+      "priority": 3,
+      "use_regex": false,
+      "extensions": {
+        "depth": 4,
+        "weight": 10,
+        "addMemo": true,
+        "displayIndex": 3,
+        "useProbability": true,
+        "characterFilter": null,
+        "excludeRecursion": true
+      }
+    }
+  }
+}
